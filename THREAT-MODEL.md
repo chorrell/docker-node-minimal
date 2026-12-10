@@ -1,9 +1,6 @@
 # Threat model: docker-node-minimal
 <!-- threat-model-format: 1 -->
 
-<!-- DRAFT: written by an agent from the code and docs; not yet reviewed by
-an owner. Statements marked (assumed) are not shown by the repository. -->
-
 ## System
 
 Builds Node.js from the official source tarball as a fully static binary and
