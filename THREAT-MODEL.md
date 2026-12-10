@@ -223,5 +223,16 @@ has closed as not actionable, with the reason and source. -->
   cache" in the GitHub Actions dependency caching docs). That Buildx
   `type=gha` caches follow the same scoping is assumed: the docs describe
   `actions/cache` only.
-- G3 Secrets are not available to `pull_request` runs from forks. Enforced:
-  GitHub platform (assumed).
+- G3 `pull_request` runs from forks get no secrets and a read-only
+  `GITHUB_TOKEN`; the repository is public, so no setting can send them
+  secrets or a write token. They run only after an owner approves them
+  (approval for all external contributors), and no workflow uses
+  `pull_request_target`, `workflow_run` or `issue_comment`. Dependabot PRs are
+  treated like fork PRs: they get no Actions secrets (the repository has no
+  Dependabot secrets), but a workflow can raise their token with
+  `permissions:`, which `dependabot-automerge.yml` does (I15). Enforced:
+  GitHub platform ("Using secrets in GitHub Actions" and "Troubleshooting
+  Dependabot on GitHub Actions" docs); the read-only default token is set in
+  `chorrell/github-settings` (`default_workflow_permissions`), and the
+  fork approval policy in the repository's Actions settings (not managed as
+  code).
