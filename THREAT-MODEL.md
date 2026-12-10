@@ -219,10 +219,12 @@ has closed as not actionable, with the reason and source. -->
   `update-current-image.yml`, `tests.yml` on schedule or dispatch, and
   `zizmor.yml` on push. Code that runs in those jobs (scripts, actions,
   reusable workflows) can therefore add cache entries that the publish build
-  restores (A4). Enforced: GitHub platform ("Restrictions for accessing a
-  cache" in the GitHub Actions dependency caching docs). That Buildx
-  `type=gha` caches follow the same scoping is assumed: the docs describe
-  `actions/cache` only.
+  restores (A4). The ccache (`actions/cache`) and Buildx `type=gha` caches
+  share this scoping: Buildx stores to the same Actions cache service with the
+  runner's token, and Docker's docs state that GitHub's cache access
+  restrictions still apply. Enforced: GitHub platform ("Restrictions for
+  accessing a cache" in GitHub's dependency caching docs; Docker's "GitHub
+  Actions cache" backend docs).
 - G3 `pull_request` runs from forks get no secrets and a read-only
   `GITHUB_TOKEN`; the repository is public, so no setting can send them
   secrets or a write token. They run only after an owner approves them
