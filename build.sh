@@ -38,16 +38,38 @@ fi
 
 NODE_KEYS=$(curl -fsSLo- --compressed https://github.com/nodejs/node/raw/main/README.md | awk '/^gpg --keyserver hkps:\/\/keys\.openpgp\.org --recv-keys/ {print $5}' | sort | uniq)
 
+if [[ -z "$NODE_KEYS" ]]; then
+  echo "FATAL: No Node.js release keys found in the nodejs/node README"
+  exit 1
+fi
+
+# Use a keyring that holds only the Node.js release keys, so no other key on
+# the machine can vouch for SHASUMS256.txt.
+GNUPGHOME=$(mktemp -d)
+export GNUPGHOME
+trap 'rm -rf "$GNUPGHOME"' EXIT
+
 for key in $NODE_KEYS; do
-  if [[ -n "$key" ]]; then
-    gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys "$key" ||
-      gpg --batch --keyserver keyserver.ubuntu.com --recv-keys "$key"
+  if ! [[ "$key" =~ ^[0-9A-F]{40}$ ]]; then
+    echo "FATAL: '$key' from the nodejs/node README is not a full key fingerprint"
+    exit 1
   fi
+  gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys "$key" ||
+    gpg --batch --keyserver keyserver.ubuntu.com --recv-keys "$key"
 done
 
 curl -fsSLO --compressed "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION.tar.xz"
 curl -fsSLO --compressed "https://nodejs.org/dist/v$NODE_VERSION/SHASUMS256.txt.asc"
-gpg --batch --decrypt --output SHASUMS256.txt SHASUMS256.txt.asc
+
+# gpg --decrypt exits 0 for a message that has no signature at all, so its
+# exit status alone proves nothing. Require a good signature (VALIDSIG) whose
+# primary key is one of the Node.js release keys.
+gpg --batch --yes --status-fd 3 --decrypt --output SHASUMS256.txt SHASUMS256.txt.asc 3> "$GNUPGHOME/status"
+SIGNER=$(awk '$1 == "[GNUPG:]" && $2 == "VALIDSIG" {print $NF}' "$GNUPGHOME/status")
+if [[ -z "$SIGNER" ]] || ! grep -qxF "$SIGNER" <<< "$NODE_KEYS"; then
+  echo "FATAL: SHASUMS256.txt.asc is not signed by a Node.js release key"
+  exit 1
+fi
 grep " node-v$NODE_VERSION.tar.xz\$" SHASUMS256.txt | sha256sum -c -
 tar -Jxf "node-v$NODE_VERSION.tar.xz"
 # Build in a version-independent directory so ccache can hit across Node

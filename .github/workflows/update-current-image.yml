@@ -197,9 +197,28 @@ jobs:
     if: ${{ !cancelled() && needs.check_version.result == 'success' && needs.check_version.outputs.TARGETS != '[]' }}
     env:
       NODE_VERSION: ${{ matrix.target.version }}
-      TAGS: ${{ join(matrix.target.tags, ' ') }}
+      TAGS_JSON: ${{ toJSON(matrix.target.tags) }}
 
     steps:
+      # The tags come from the Node.js release index. Check each one against
+      # the Docker tag grammar before anything is pushed, and keep them as a
+      # list (one per line) so no tag can split into several.
+      - name: Validate image tags
+        run: |
+          jq -r '.[]' <<< "$TAGS_JSON" > "${RUNNER_TEMP}/tags.txt"
+          mapfile -t TAGS < "${RUNNER_TEMP}/tags.txt"
+          if [[ ${#TAGS[@]} -eq 0 ]]; then
+            echo "No image tags for ${NODE_VERSION}" >&2
+            exit 1
+          fi
+          for TAG in "${TAGS[@]}"; do
+            if ! [[ "$TAG" =~ ^[a-z0-9][a-z0-9._-]{0,127}$ ]]; then
+              printf 'Invalid image tag: %q\n' "$TAG" >&2
+              exit 1
+            fi
+          done
+          echo "Tags: ${TAGS[*]}"
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -222,8 +241,9 @@ jobs:
           RUN_ID: ${{ github.run_id }}
         run: |
           REPO="${DOCKERHUB_USERNAME}/${IMAGE_NAME}"
+          mapfile -t TAGS < "${RUNNER_TEMP}/tags.txt"
           TAG_ARGS=()
-          for TAG in $TAGS; do
+          for TAG in "${TAGS[@]}"; do
             TAG_ARGS+=(-t "${REPO}:${TAG}")
           done
           docker buildx imagetools create \
@@ -231,14 +251,19 @@ jobs:
             "${REPO}:build-${RUN_ID}-${NODE_VERSION}-amd64" \
             "${REPO}:build-${RUN_ID}-${NODE_VERSION}-arm64"
           DOCKERHUB_INDEX_DIGEST=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "${REPO}:${NODE_VERSION}")
+          if ! [[ "$DOCKERHUB_INDEX_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Unexpected Docker Hub index digest" >&2
+            exit 1
+          fi
           echo "DOCKERHUB_INDEX_DIGEST=${DOCKERHUB_INDEX_DIGEST}" >> "$GITHUB_ENV"
 
       - name: Create GHCR multi-arch manifests
         env:
           RUN_ID: ${{ github.run_id }}
         run: |
+          mapfile -t TAGS < "${RUNNER_TEMP}/tags.txt"
           TAG_ARGS=()
-          for TAG in $TAGS; do
+          for TAG in "${TAGS[@]}"; do
             TAG_ARGS+=(-t "${GHCR_IMAGE}:${TAG}")
           done
           docker buildx imagetools create \
@@ -246,6 +271,10 @@ jobs:
             "${GHCR_IMAGE}:build-${RUN_ID}-${NODE_VERSION}-amd64" \
             "${GHCR_IMAGE}:build-${RUN_ID}-${NODE_VERSION}-arm64"
           GHCR_INDEX_DIGEST=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "${GHCR_IMAGE}:${NODE_VERSION}")
+          if ! [[ "$GHCR_INDEX_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Unexpected GHCR index digest" >&2
+            exit 1
+          fi
           echo "GHCR_INDEX_DIGEST=${GHCR_INDEX_DIGEST}" >> "$GITHUB_ENV"
 
       - name: Attest GHCR image
