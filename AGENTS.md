@@ -113,7 +113,7 @@ Resolves which Node.js versions to build and how to tag them:
   - `zizmor` - GitHub Actions workflow linter and security audit (actionlint isn't used because it rejects GitHub's `$/` self-repository `uses:` syntax, [rhysd/actionlint#711](https://github.com/rhysd/actionlint/issues/711))
   - See [SETUP.md](./SETUP.md) for detailed installation instructions
   - Quick start: `prek install` then hooks run automatically on commit (requires Docker)
-- **Branch Protection:** main branch requires passing checks and code owner review
+- **Branch Protection:** changes reach `main` only through squash-merged pull requests with resolved review threads and passing `pre-commit / pre-commit` and `zizmor / zizmor` checks; no approving review is required. The `default-branch` ruleset is managed in [chorrell/github-settings](https://github.com/chorrell/github-settings)
 
 ## Testing
 
