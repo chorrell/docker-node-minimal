@@ -212,7 +212,16 @@ has closed as not actionable, with the reason and source. -->
   Enforced: the `default-branch` ruleset, managed in `chorrell/github-settings`
   (`modules/repository/main.tf` `github_repository_ruleset.default_branch`,
   required checks from `repos.yaml`).
-- G2 Caches written by `pull_request` runs are not read by runs on `main`
-  (GitHub Actions cache scoping by ref). Enforced: GitHub platform (assumed).
+- G2 A `pull_request` run can restore caches of `main`, but its own caches
+  are scoped to `refs/pull/<n>/merge`: runs on `main` never restore them.
+  Only `push`, `schedule`, `workflow_dispatch` and the other trusted triggers
+  write to `main`'s cache scope. Here that is every job of
+  `update-current-image.yml`, `tests.yml` on schedule or dispatch, and
+  `zizmor.yml` on push. Code that runs in those jobs (scripts, actions,
+  reusable workflows) can therefore add cache entries that the publish build
+  restores (A4). Enforced: GitHub platform ("Restrictions for accessing a
+  cache" in the GitHub Actions dependency caching docs). That Buildx
+  `type=gha` caches follow the same scoping is assumed: the docs describe
+  `actions/cache` only.
 - G3 Secrets are not available to `pull_request` runs from forks. Enforced:
   GitHub platform (assumed).
