@@ -101,7 +101,17 @@ check_tag_with_retry() {
       # Rate limit hit: Docker Hub returned 429 Too Many Requests
       # Extract Retry-After header which specifies seconds to wait before retry
       local retry_after
-      retry_after=$(echo "$headers" | grep -i "^retry-after:" | awk '{print $2}' | tr -d '\r')
+      retry_after=$(echo "$headers" | grep -i "^retry-after:" | awk '{print $2}' | tr -d '\r' || true)
+      # Only trust a plain number of seconds, capped: bash arithmetic below
+      # would evaluate anything else as an expression (and run $(...) in it).
+      if [[ "$retry_after" =~ ^[0-9]{1,6}$ ]]; then
+        retry_after=$((10#$retry_after))
+        if [ "$retry_after" -gt 300 ]; then
+          retry_after=300
+        fi
+      else
+        retry_after=60
+      fi
 
       attempt=$((attempt + 1))
       if [ $attempt -ge $max_retries ]; then
@@ -188,6 +198,16 @@ def supported: ($schedule["v" + (.version | major)].end // "9999-12-31") > $toda
   | {version: (.version | ltrimstr("v")), lts}
   | select(.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))
   | select(.version | IN($skip[]) | not)
+  # The LTS codename becomes an image tag, so it must be one plain word that
+  # can't collide with another tag (latest, lts, current, a major or version).
+  # Stop rather than skip, so a bad index can't silently move tags either.
+  | if .lts == false
+      or ((.lts | type) == "string"
+          and (.lts | test("^[A-Za-z]+$"))
+          and (.lts | ascii_downcase | IN("latest", "lts", "current") | not))
+    then .
+    else error("invalid LTS codename for v\(.version): \(.lts | tojson)")
+    end
 ]
 
 # Sort newest first by semantic version. Everything below relies on this

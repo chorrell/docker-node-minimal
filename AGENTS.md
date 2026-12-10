@@ -31,7 +31,6 @@ The `build.sh` script compiles Node.js from source as a static binary:
 The minimal Dockerfile uses `FROM scratch` and copies only the Node.js binary:
 
 ```dockerfile
-# syntax=docker/dockerfile:1
 FROM scratch
 LABEL maintainer=christopher@horrell.ca
 LABEL org.opencontainers.image.source=https://github.com/chorrell/docker-node-minimal

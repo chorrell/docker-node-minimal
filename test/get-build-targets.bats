@@ -151,6 +151,50 @@ tags_for() {
   [ "$(tags_for 26.13.0)" = "26.13.0 26 lithium lts latest" ]
 }
 
+# The LTS codename becomes an image tag, so a codename that isn't one plain
+# word, or that names a reserved tag, must stop the run instead of moving tags.
+use_codename() {
+  jq -n --argjson lts "$1" \
+    '[{version: "v26.13.0", date: "2026-10-28", lts: $lts},
+      {version: "v24.21.0", date: "2026-09-07", lts: "Krypton"}]' \
+    > "${BATS_TEST_TMPDIR}/index.json"
+  export NODE_INDEX_URL="file://${BATS_TEST_TMPDIR}/index.json"
+  export NODE_SCHEDULE_URL="file://${FIXTURES}/schedule.json"
+  export TODAY="2026-11-01"
+}
+
+@test "a codename with spaces is rejected" {
+  use_codename '"Lithium latest 24"'
+  run bash "$SCRIPT" -a
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"invalid LTS codename for v26.13.0"* ]]
+}
+
+@test "a reserved tag as a codename is rejected" {
+  for codename in '"Latest"' '"LTS"' '"current"'; do
+    use_codename "$codename"
+    run bash "$SCRIPT" -a
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"invalid LTS codename"* ]]
+  done
+}
+
+@test "a number or version as a codename is rejected" {
+  for codename in '"24"' '"24.21.0"' 'true' '""'; do
+    use_codename "$codename"
+    run bash "$SCRIPT" -a
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"invalid LTS codename"* ]]
+  done
+}
+
+@test "a plain codename is accepted" {
+  use_codename '"Lithium"'
+  run bash "$SCRIPT" -a
+  [ "$status" -eq 0 ]
+  [ "$(tags_for 26.13.0)" = "26.13.0 26 lithium lts latest" ]
+}
+
 @test "output is a compact JSON array with version, major, and tags" {
   use_index index-current.json
   run bash "$SCRIPT" -a
