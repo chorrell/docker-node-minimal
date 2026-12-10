@@ -59,19 +59,24 @@ docs do not ship.
 - W1 Untrusted code or bytes reach the published binary or image: a tarball
   that is not signed by a Node.js release key, a poisoned ccache or Buildx cache
   read by the publish workflow, or build-context files other than `node`.
-  Where: S1, S3, S4. Why: A1 is the product. (assumed)
+  Where: S1, S3, S4. Why: A1 is the product. Source: README "Verifying the
+  Image" (attested builds) and the signature check in `build.sh`.
 - W2 A principal below P5 obtains or uses A2 or A3: secrets or a write/OIDC
   token reachable from a `pull_request` run, script injection from event data
   into `run:` steps, or a third-party action with more permissions than it
-  needs. Where: S3, S4, S5. (assumed)
+  needs. Where: S3, S4, S5. Source: AGENTS.md "Workflow Security" (zizmor
+  must pass); c8eb27e fixed excessive permissions.
 - W3 Data from P2 changes which tags are pushed or which version they point
   at, beyond publishing a genuine release: a codename, version or EOL value
   that makes the publish job overwrite `latest`/`lts`/another tag, or inject
-  arguments into `imagetools create`. Where: S2, S4. (assumed)
+  arguments into `imagetools create`. Where: S2, S4. Source: README "Tags"
+  (what each tag means to consumers); #353.
 - W4 A PR from someone other than Dependabot, or a major-version tooling
-  update, is merged by `dependabot-automerge.yml`. Where: S5. (assumed)
+  update, is merged by `dependabot-automerge.yml`. Where: S5. Source:
+  `.github/dependabot.yml` (automerge only for minor and patch updates).
 - W5 A `workflow_dispatch` input or PR-controlled string reaches a shell
-  command unquoted or unvalidated. Where: S2, S4. (assumed)
+  command unquoted or unvalidated. Where: S2, S4. Source: c8eb27e fixed
+  template injection; AGENTS.md "Workflow Security" (zizmor).
 
 ## Not wanted
 
