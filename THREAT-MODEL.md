@@ -205,9 +205,13 @@ has closed as not actionable, with the reason and source. -->
 
 ## Global invariants
 
-- G1 `main` requires passing checks and a code owner review before merge
-  (`CODEOWNERS`: `* @chorrell`). Enforced: GitHub ruleset (assumed; not in the
-  repository).
+- G1 Changes reach `main` only through a squash-merged pull request with
+  resolved review threads and passing `pre-commit / pre-commit` and
+  `zizmor / zizmor` checks; `main` cannot be deleted or force-pushed. No
+  approving review is required, and repository admins can bypass the rules.
+  Enforced: the `default-branch` ruleset, managed in `chorrell/github-settings`
+  (`modules/repository/main.tf` `github_repository_ruleset.default_branch`,
+  required checks from `repos.yaml`).
 - G2 Caches written by `pull_request` runs are not read by runs on `main`
   (GitHub Actions cache scoping by ref). Enforced: GitHub platform (assumed).
 - G3 Secrets are not available to `pull_request` runs from forks. Enforced:
