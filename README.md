@@ -100,7 +100,7 @@ cp node-src/out/Release/node node
 docker build -t node-minimal .
 ```
 
-See [AGENTS.md](AGENTS.md) for the full development guide and [SETUP.md](SETUP.md) for local pre-commit hook setup.
+See [AGENTS.md](AGENTS.md) for the development guide and [SETUP.md](SETUP.md) for local pre-commit hook setup.
 
 ## Static builds and `--without-intl`
 
