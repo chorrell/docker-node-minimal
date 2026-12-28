@@ -36,7 +36,7 @@ if [[ -z ${NODE_VERSION} ]]; then
   usage
 fi
 
-NODE_KEYS=$(curl -fsSLo- --compressed https://github.com/nodejs/node/raw/main/README.md | awk '/^gpg --keyserver hkps:\/\/keys\.openpgp\.org --recv-keys/ {print $5}' | sort | uniq)
+NODE_KEYS=$(curl -fsSLo- --compressed --retry 5 --retry-connrefused https://github.com/nodejs/node/raw/main/README.md | awk '/^gpg --keyserver hkps:\/\/keys\.openpgp\.org --recv-keys/ {print $5}' | sort | uniq)
 
 if [[ -z "$NODE_KEYS" ]]; then
   echo "FATAL: No Node.js release keys found in the nodejs/node README"
@@ -58,8 +58,8 @@ for key in $NODE_KEYS; do
     gpg --batch --keyserver keyserver.ubuntu.com --recv-keys "$key"
 done
 
-curl -fsSLO --compressed "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION.tar.xz"
-curl -fsSLO --compressed "https://nodejs.org/dist/v$NODE_VERSION/SHASUMS256.txt.asc"
+curl -fsSLO --compressed --retry 5 --retry-connrefused "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION.tar.xz"
+curl -fsSLO --compressed --retry 5 --retry-connrefused "https://nodejs.org/dist/v$NODE_VERSION/SHASUMS256.txt.asc"
 
 # gpg --decrypt exits 0 for a message that has no signature at all, so its
 # exit status alone proves nothing. Require a good signature (VALIDSIG) whose

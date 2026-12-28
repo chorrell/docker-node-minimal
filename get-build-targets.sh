@@ -71,6 +71,9 @@ fi
 # Check if a Docker tag exists on Docker Hub using the Docker Hub API.
 # Handles HTTP 429 (rate limit) responses by parsing the Retry-After header
 # and retrying with exponential backoff + jitter to avoid thundering herd.
+# Only a 404 response shows that a tag does not exist. All other errors, for
+# example a 503 response or a network failure, cause a retry. If they continue,
+# the script stops, because a wrong answer publishes a version again.
 # Reference: https://docs.docker.com/reference/api/hub/latest/#tag/rate-limiting
 #
 # Parameters:
@@ -79,7 +82,7 @@ fi
 # Return values:
 #   0 - Tag does NOT exist on Docker Hub (version is missing)
 #   1 - Tag exists on Docker Hub (version already built)
-#   exit 1 - Fatal error: rate limit exceeded after all retries
+#   exit 1 - Fatal error: no clear answer from Docker Hub after all retries
 check_tag_with_retry() {
   local version="$1"
   local max_retries=10
@@ -93,10 +96,14 @@ check_tag_with_retry() {
 
     local http_code="${response##*$'\n'}" # Extract last line (HTTP code)
     local headers="${response%$'\n'*}"    # Extract all but last line (headers)
+    local reason wait_time
 
     if [[ "$http_code" == "200" ]]; then
       # Tag found: version already exists on Docker Hub
       return 1
+    elif [[ "$http_code" == "404" ]]; then
+      # Tag not found: version is missing from Docker Hub
+      return 0
     elif [[ "$http_code" == "429" ]]; then
       # Rate limit hit: Docker Hub returned 429 Too Many Requests
       # Extract Retry-After header which specifies seconds to wait before retry
@@ -112,24 +119,27 @@ check_tag_with_retry() {
       else
         retry_after=60
       fi
-
-      attempt=$((attempt + 1))
-      if [ $attempt -ge $max_retries ]; then
-        echo "Error: Docker Hub rate limit exceeded after $max_retries retries for version $version" >&2
-        exit 1
-      fi
-
-      # Add random jitter (0-10s) to retry-after to prevent thundering herd
-      # when multiple parallel requests hit rate limit simultaneously
-      local jitter
-      jitter=$((RANDOM % 11))
-      local total_wait=$((retry_after + jitter))
-      echo "Rate limited (429) on version $version. Waiting ${total_wait}s (retry-after: ${retry_after}s + jitter: ${jitter}s). Attempt $attempt/$max_retries" >&2
-      sleep "$total_wait"
+      reason="rate limit (HTTP 429)"
+      wait_time=$retry_after
     else
-      # Any other response code (404, 500, etc.): tag does not exist
-      return 0
+      # The HTTP code is 000 if curl received no response.
+      reason="unexpected response (HTTP ${http_code:-000})"
+      wait_time=$((5 * (attempt + 1)))
     fi
+
+    attempt=$((attempt + 1))
+    if [ $attempt -ge $max_retries ]; then
+      echo "Error: Docker Hub tag check failed after $max_retries attempts for version $version: $reason" >&2
+      exit 1
+    fi
+
+    # Add random jitter (0-10s) to the wait time to prevent thundering herd
+    # when multiple parallel requests fail simultaneously
+    local jitter
+    jitter=$((RANDOM % 11))
+    local total_wait=$((wait_time + jitter))
+    echo "Docker Hub tag check for version $version: $reason. Waiting ${total_wait}s (${wait_time}s + jitter: ${jitter}s). Attempt $attempt/$max_retries" >&2
+    sleep "$total_wait"
   done
 }
 
@@ -275,8 +285,10 @@ def supported: ($schedule["v" + (.version | major)].end // "9999-12-31") > $toda
 JQ
 )
 
-SCHEDULE=$(curl -fsSL --compressed "$NODE_SCHEDULE_URL")
-TARGETS=$(curl -fsSL --compressed "$NODE_INDEX_URL" |
+# curl tries again after a temporary error, for example a 503 response. Do not
+# use --retry-all-errors here: it can send part of a file into the pipe twice.
+SCHEDULE=$(curl -fsSL --compressed --retry 5 --retry-connrefused "$NODE_SCHEDULE_URL")
+TARGETS=$(curl -fsSL --compressed --retry 5 --retry-connrefused "$NODE_INDEX_URL" |
   jq -c \
     --argjson skip "$SKIP_VERSIONS_JSON" \
     --arg version "$VERSION" \

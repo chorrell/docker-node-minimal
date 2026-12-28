@@ -230,6 +230,112 @@ use_codename() {
 }
 
 # ============================================================================
+# Published Tag Check and Retries
+# ============================================================================
+
+# Put a fake curl and a fake sleep in PATH. For Docker Hub, the fake curl gives
+# the listed HTTP codes in sequence, then repeats the last one. Code 000 also
+# exits with an error, the same as curl does after a network failure. All other
+# URLs go to the real curl.
+use_hub_responses() {
+  use_index index-current.json
+  export HUB_CODES="$*" HUB_CALLS="${BATS_TEST_TMPDIR}/calls"
+  REAL_CURL="${REAL_CURL:-$(command -v curl)}"
+  export REAL_CURL
+  mkdir -p "${BATS_TEST_TMPDIR}/bin"
+  cat > "${BATS_TEST_TMPDIR}/bin/curl" << 'EOF'
+#!/usr/bin/env bash
+[[ "$*" == *hub.docker.com* ]] || exec "$REAL_CURL" "$@"
+echo call >> "$HUB_CALLS"
+read -ra codes <<< "$HUB_CODES"
+i=$(($(wc -l < "$HUB_CALLS") - 1))
+((i < ${#codes[@]})) || i=$((${#codes[@]} - 1))
+printf 'HTTP/2 %s\r\nretry-after: 1\r\n\r\n%s' "${codes[i]}" "${codes[i]}"
+[[ "${codes[i]}" != 000 ]]
+EOF
+  printf '#!/bin/sh\n' > "${BATS_TEST_TMPDIR}/bin/sleep"
+  chmod +x "${BATS_TEST_TMPDIR}/bin/curl" "${BATS_TEST_TMPDIR}/bin/sleep"
+  export PATH="${BATS_TEST_TMPDIR}/bin:${PATH}"
+}
+
+@test "a published version is not built" {
+  use_hub_responses 200
+  run bash "$SCRIPT"
+  [ "$status" -eq 0 ]
+  [ "$output" = "[]" ]
+}
+
+@test "a version that is not on Docker Hub is built" {
+  use_hub_responses 404
+  run bash "$SCRIPT"
+  [ "$status" -eq 0 ]
+  [ "$(jq length <<< "$output")" -eq 3 ]
+}
+
+@test "a temporary Docker Hub error does not cause a build" {
+  for code in 429 500 503 000; do
+    rm -f "${BATS_TEST_TMPDIR}/calls"
+    use_hub_responses "$code" "$code" 200
+    run bash "$SCRIPT"
+    [ "$status" -eq 0 ]
+    [ "${lines[${#lines[@]} - 1]}" = "[]" ]
+    [ "$(wc -l < "$HUB_CALLS")" -eq 5 ]
+  done
+}
+
+@test "a permanent Docker Hub error stops the script" {
+  for code in 429 503 000; do
+    rm -f "${BATS_TEST_TMPDIR}/calls"
+    use_hub_responses "$code"
+    run bash "$SCRIPT"
+    [ "$status" -eq 1 ]
+    [[ "${lines[${#lines[@]} - 1]}" == "Error: Docker Hub tag check failed after 10 attempts"* ]]
+    [ "$(wc -l < "$HUB_CALLS")" -eq 10 ]
+  done
+}
+
+@test "a temporary 503 error from the release index is retried" {
+  # The server gives a 503 response to the first request for each path.
+  cat > "${BATS_TEST_TMPDIR}/server.py" << 'EOF'
+import functools, http.server, os, sys
+
+seen = set()
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path in seen:
+            return super().do_GET()
+        seen.add(self.path)
+        self.send_error(503)
+
+
+handler = functools.partial(Handler, directory=sys.argv[1])
+server = http.server.HTTPServer(("127.0.0.1", 0), handler)
+with open(sys.argv[2] + ".tmp", "w") as f:
+    f.write(str(server.server_port))
+os.rename(sys.argv[2] + ".tmp", sys.argv[2])
+server.serve_forever()
+EOF
+  local port_file="${BATS_TEST_TMPDIR}/port"
+  python3 "${BATS_TEST_TMPDIR}/server.py" "$FIXTURES" "$port_file" > /dev/null 2>&1 3>&- &
+  local server=$!
+  for _ in {1..50}; do
+    [ -s "$port_file" ] && break
+    sleep 0.1
+  done
+  local url
+  url="http://127.0.0.1:$(cat "$port_file")"
+  export NODE_INDEX_URL="${url}/index-current.json"
+  export NODE_SCHEDULE_URL="${url}/schedule.json"
+  export TODAY="2026-09-28"
+  run bash "$SCRIPT" -n 26.10.0
+  kill "$server"
+  [ "$status" -eq 0 ]
+  [[ "${lines[${#lines[@]} - 1]}" == '[{"version":"26.10.0"'* ]]
+}
+
+# ============================================================================
 # Integration Tests (network)
 # ============================================================================
 
