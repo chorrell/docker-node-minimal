@@ -42,3 +42,6 @@ docker run --rm node-minimal -e "console.log('Hello from Node.js ' + process.ver
 
 - Run tests: `bats test/get-build-targets.bats`
 - One integration test runs against the live release index and Docker Hub
+- Run image tests: `IMAGE=node-minimal bats test/image.bats`. `IMAGE` can also be a published image. This is faster than a build.
+- `test/image.bats` must not use the network, because the publish workflow runs it before each push. Put tests that use the network in `test/integration.bats`.
+- The Dockerfile in `README.md` must be the same as `example/Dockerfile`. A test in `test/integration.bats` compares them.

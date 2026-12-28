@@ -1,7 +1,8 @@
 version: 2
 
-# GitHub Actions and pre-commit hooks arrive as one monthly PR, which
-# dependabot-automerge.yml merges when every update is minor or patch.
+# GitHub Actions, pre-commit hooks and the npm packages of the example arrive
+# as one monthly PR, which dependabot-automerge.yml merges when every update is
+# minor or patch.
 multi-ecosystem-groups:
   tooling:
     schedule:
@@ -23,6 +24,14 @@ updates:
 
   - package-ecosystem: "pre-commit"
     directory: "/"
+    patterns:
+      - "*"
+    multi-ecosystem-group: "tooling"
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: "npm"
+    directory: "/example"
     patterns:
       - "*"
     multi-ecosystem-group: "tooling"

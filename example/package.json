@@ -1,0 +1,9 @@
+{
+  "name": "node-minimal-example",
+  "version": "1.0.0",
+  "private": true,
+  "main": "app.js",
+  "dependencies": {
+    "express": "^5.0.0"
+  }
+}
