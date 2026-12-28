@@ -154,7 +154,8 @@ SKIP_VERSIONS_JSON=$(echo "$SKIP_VERSIONS" | jq -R . | jq -s .)
 #   latest   - the highest version overall
 #   Current  - the highest version, but only while its line is not yet LTS.
 #              Between a major entering LTS and the next major shipping there
-#              is no Current release, and the `current` tag is left untouched.
+#              is no Current release. The `current` tag then follows `latest`,
+#              because the last Current release gets no more security fixes.
 #   LTS      - the highest version of each LTS line (codename) whose major
 #              has not reached end-of-life in the release schedule. This covers
 #              both the Active LTS and Maintenance LTS lines.
@@ -164,7 +165,7 @@ SKIP_VERSIONS_JSON=$(echo "$SKIP_VERSIONS" | jq -R . | jq -s .)
 #   <major>    if it is the newest release of its major
 #   <codename> if it is the newest release of its LTS line (e.g. krypton)
 #   lts        if it is the newest Active LTS release
-#   current    if it is the Current release
+#   current    if it is the highest version overall (same as latest)
 #   latest     if it is the highest version overall
 #
 # Input: the release index, an array of releases, newest first by date, e.g.
@@ -252,10 +253,8 @@ def supported: ($schedule["v" + (.version | major)].end // "9999-12-31") > $toda
        then [$r.lts | ascii_downcase] else [] end)
     # lts: if this is the newest LTS release.
     + (if $r.version == $active_lts.version then ["lts"] else [] end)
-    # current: if this is the highest version and its line is not LTS yet.
-    + (if $r.version == $latest.version and $r.lts == false then ["current"] else [] end)
-    # latest: if this is the highest version.
-    + (if $r.version == $latest.version then ["latest"] else [] end);
+    # current and latest: if this is the highest version.
+    + (if $r.version == $latest.version then ["current", "latest"] else [] end);
 
 # ---- Step 4: Pick the releases to build -------------------------------------
 
