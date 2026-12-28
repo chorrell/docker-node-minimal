@@ -116,7 +116,7 @@ Obey these rules when you write your Dockerfile:
 - Use the same Node.js major version in the two stages.
 - Write `CMD` and `HEALTHCHECK CMD` in the exec form (a JSON array). The shell form needs a shell.
 - Put only the arguments for Node.js in `CMD`, because the entrypoint is `/bin/node`. For example, write `CMD ["app.js"]`, not `CMD ["node", "app.js"]`.
-- Use a numeric `USER`, because the image has no `/etc/passwd` file. For the same cause, `os.userInfo()` fails.
+- Use a numeric `USER` other than `0`, for example `USER 1000:1000`. The image has no `/etc/passwd` file, thus a user name does not operate and `os.userInfo()` fails. The ID `1000` is the same as the `node` user in the official Node.js images.
 - Add a handler for `SIGTERM`, as in [app.js](example/app.js), or start the container with `docker run --init`. Without one of these, `docker stop` waits 10 seconds and then kills the process.
 
 The image also has these limits:
