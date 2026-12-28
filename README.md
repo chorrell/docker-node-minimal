@@ -17,12 +17,12 @@ Images are published for the latest Node.js [Current](https://nodejs.org/en/abou
 | `24` | Major version (latest release of that major) |
 | `krypton` | LTS codename (latest release of that LTS line) |
 | `lts` | The latest Active LTS release |
-| `current` | The latest Node.js Current release |
+| `current` | The latest Node.js Current release, or the same image as `latest` if there is no Current release |
 | `latest` | The highest Node.js version published |
 
 LTS lines are built until they reach [end-of-life](https://github.com/nodejs/release#release-schedule). After that, their major and codename tags stop receiving updates, so switch to `lts` or a newer major to keep getting security fixes.
 
-`latest` is usually the same image as `current`. When a major version has just entered LTS and the next major has not been released yet, there is no Current release: `latest` follows the new LTS release and `current` stays on the last Current release until the next major ships.
+`latest` and `current` always point to the same image. When a major version enters LTS before the next major version is available, there is no Current release. Both tags then point to the new LTS release, because the last Current release gets no more security fixes.
 
 ## Use the Docker Hub Image
 

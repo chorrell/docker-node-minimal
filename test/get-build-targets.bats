@@ -123,15 +123,14 @@ tags_for() {
   [ "$(jq -r '.[] | select(.tags | index("latest")) | .version' <<< "$output")" = "26.10.0" ]
 }
 
-@test "without a Current line, latest moves to the newest LTS and current is not set" {
+@test "without a Current line, current and latest move to the newest LTS" {
   # 26 has entered LTS and 27 has not shipped; 25 is non-LTS but not Current
   use_index index-no-current.json
   run bash "$SCRIPT" -a
   [ "$status" -eq 0 ]
   [ "$(jq -r '[.[].version] | sort | join(" ")' <<< "$output")" = "24.21.0 26.11.0" ]
-  [ "$(tags_for 26.11.0)" = "26.11.0 26 lithium lts latest" ]
+  [ "$(tags_for 26.11.0)" = "26.11.0 26 lithium lts current latest" ]
   [ "$(tags_for 24.21.0)" = "24.21.0 24 krypton" ]
-  [[ ! "$output" =~ \"current\" ]]
 }
 
 @test "SKIP_VERSIONS fall back to the newest non-skipped release" {
@@ -148,7 +147,7 @@ tags_for() {
   run bash "$SCRIPT" -a
   [ "$status" -eq 0 ]
   [ "$(jq -r '[.[].version] | sort | join(" ")' <<< "$output")" = "24.21.0 26.13.0" ]
-  [ "$(tags_for 26.13.0)" = "26.13.0 26 lithium lts latest" ]
+  [ "$(tags_for 26.13.0)" = "26.13.0 26 lithium lts current latest" ]
 }
 
 # The LTS codename becomes an image tag, so a codename that isn't one plain
@@ -192,7 +191,7 @@ use_codename() {
   use_codename '"Lithium"'
   run bash "$SCRIPT" -a
   [ "$status" -eq 0 ]
-  [ "$(tags_for 26.13.0)" = "26.13.0 26 lithium lts latest" ]
+  [ "$(tags_for 26.13.0)" = "26.13.0 26 lithium lts current latest" ]
 }
 
 @test "output is a compact JSON array with version, major, and tags" {
