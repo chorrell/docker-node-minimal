@@ -5,9 +5,12 @@ on:
     paths:
       - "get-build-targets.sh"
       - "test/**"
+      - "example/**"
+      - "README.md"
       - ".github/workflows/tests.yml"
   # Weekly run so the live integration test catches upstream changes to the
   # Node.js release index or schedule before they break the daily publish.
+  # It also does the image tests on the published images.
   schedule:
     - cron: '0 6 * * 1'
   workflow_dispatch:
@@ -36,10 +39,61 @@ jobs:
       - name: Run tests
         run: bats test/get-build-targets.bats
 
+  targets:
+    runs-on: ubuntu-slim
+    outputs:
+      MAJORS: ${{ steps.get_majors.outputs.MAJORS }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get supported major versions
+        id: get_majors
+        run: |
+          TARGETS=$(./get-build-targets.sh -a)
+          echo "MAJORS=$(jq -c 'map(.major)' <<< "$TARGETS")" >> "$GITHUB_OUTPUT"
+
+  # Does the tests on the published images. As a result, a change to the tests
+  # gets a fast result without a compilation of Node.js.
+  image:
+    name: image (${{ matrix.major }}, ${{ matrix.os }})
+    needs: targets
+    strategy:
+      fail-fast: false
+      matrix:
+        major: ${{ fromJSON(needs.targets.outputs.MAJORS) }}
+        os:
+          - ubuntu-26.04
+          - ubuntu-26.04-arm
+    runs-on: ${{ matrix.os }}
+    env:
+      IMAGE: chorrell/node-minimal:${{ matrix.major }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install bats
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bats
+
+      - name: Pull image
+        run: docker pull "$IMAGE"
+
+      - name: Test image
+        run: bats test/image.bats
+
+      - name: Run integration tests
+        run: bats test/integration.bats
+
   # Opens an issue when a scheduled run fails and closes it on the next
   # scheduled success; on PRs and manual runs the called job is skipped.
   alert:
-    needs: [bats]
+    needs: [bats, targets, image]
     if: ${{ !cancelled() }}
     permissions:
       issues: write  # open, comment on and close the alert issue

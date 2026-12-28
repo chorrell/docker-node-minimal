@@ -1,6 +1,7 @@
 ---
-# Auto-merges Dependabot's monthly "tooling" PR (Actions and pre-commit hooks)
-# once required checks pass, when every update is minor or patch.
+# Auto-merges Dependabot's monthly "tooling" PR (Actions, pre-commit hooks
+# and the npm packages of the example) once required checks pass, when every
+# update is minor or patch.
 name: dependabot-automerge
 
 on:

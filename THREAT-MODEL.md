@@ -90,6 +90,7 @@ has closed as not actionable, with the reason and source. -->
 - V3 Script findings can be checked offline with
   `bats test/get-build-targets.bats` and fixtures in `test/fixtures/`
   (`NODE_INDEX_URL`, `NODE_SCHEDULE_URL`, `TODAY` accept `file://` URLs).
+  Image findings can be checked with `test/image.bats` and a published image.
 - V4 Workflow findings can be checked with `zizmor .github/workflows/`.
 
 ## Surfaces
@@ -148,7 +149,7 @@ has closed as not actionable, with the reason and source. -->
 
 - paths: `.github/workflows/dockerimage.yml`, `.github/workflows/tests.yml`,
   `.github/workflows/linting.yml`, `.github/workflows/pre-commit.yml`,
-  `.github/workflows/zizmor.yml`, `Dockerfile`
+  `.github/workflows/zizmor.yml`, `Dockerfile`, `test/**`, `example/**`
 - reached by: P1, P3
 - input: all files of the PR, including the scripts it runs and the workflow
   files themselves.
@@ -162,12 +163,13 @@ has closed as not actionable, with the reason and source. -->
     `chorrell/*` reusable workflows may use a tag. Enforced:
     `.github/zizmor.yml` `unpinned-uses` and the zizmor workflow.
 - sinks: writes to the ccache and Buildx `type=gha` caches (A4), `docker run`
-  of the built image.
+  of the built image, and `npm ci` in the build of `example/`, which runs code
+  from the npm registry in a container (`test/integration.bats`).
 
 ### S4 Publish pipeline
 
 - paths: `.github/workflows/update-current-image.yml`, `Dockerfile`,
-  `build.sh`, `get-build-targets.sh`
+  `build.sh`, `get-build-targets.sh`, `test/image.bats`
 - reached by: P2, P3, P5
 - input: the `node_version` dispatch input, `TARGETS` from S2 (versions,
   majors, tags), the caches (A4), the build context.
@@ -186,6 +188,10 @@ has closed as not actionable, with the reason and source. -->
   - I18 Every tag is checked against `^[a-z0-9][a-z0-9._-]{0,127}$` and kept
     as one list entry (never word-split) before `imagetools create -t`.
     Enforced: `update-current-image.yml` `merge` step "Validate image tags".
+  - I21 The publish workflow does not run `test/integration.bats`, because that
+    suite runs code from the npm registry and Docker Hub. `test/image.bats`
+    runs only the image under test. Enforced: `update-current-image.yml`
+    `build` step "Test Image".
   - I19 An index digest is written to `$GITHUB_ENV` only if it matches
     `^sha256:[0-9a-f]{64}$`. Enforced: `update-current-image.yml` `merge`
     manifest steps.
@@ -196,7 +202,7 @@ has closed as not actionable, with the reason and source. -->
 ### S5 Dependency updates and automerge
 
 - paths: `.github/dependabot.yml`, `.github/workflows/dependabot-automerge.yml`,
-  `.pre-commit-config.yaml`
+  `.pre-commit-config.yaml`, `example/package-lock.json`
 - reached by: P1, P3, P4
 - input: Dependabot PRs; any PR also triggers the automerge workflow.
 - invariants:

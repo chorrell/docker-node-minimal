@@ -100,15 +100,13 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.target.major }}-${{ matrix.platform }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target.major }}-${{ matrix.platform }}
 
-      - name: Test Image
-        run: docker run --rm "${IMAGE_NAME}-${NODE_VERSION}" -e "console.log('Hello from Node.js ' + process.version)"
-
-      # Fails if the binary has no ICU data, or has the English locale only.
-      - name: Test Unicode and Intl support
+      - name: Install bats
         run: |
-          docker run --rm "${IMAGE_NAME}-${NODE_VERSION}" -e '
-            const assert = require("node:assert");
-            assert.match("\u00e9", /^\p{Letter}$/u);
-            assert.strictEqual("e\u0301".normalize("NFC"), "\u00e9");
-            assert.strictEqual(new Intl.NumberFormat("de-DE").format(1234567.8), "1.234.567,8");
-          '
+          sudo apt-get update
+          sudo apt-get install -y bats
+
+      - name: Test Image
+        run: IMAGE="${IMAGE_NAME}-${NODE_VERSION}" bats test/image.bats
+
+      - name: Run integration tests
+        run: IMAGE="${IMAGE_NAME}-${NODE_VERSION}" bats test/integration.bats
