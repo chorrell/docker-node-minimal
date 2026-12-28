@@ -2,11 +2,6 @@ name: Docker Image Testing
 
 on:
   pull_request:
-    paths:
-      - "Dockerfile"
-      - "build.sh"
-      - "get-build-targets.sh"
-      - ".github/workflows/dockerimage.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -19,7 +14,39 @@ permissions:
   contents: read
 
 jobs:
+  # Finds the changed files here, not with a "paths" filter on the trigger. A
+  # workflow that does not start never reports its required check, and the pull
+  # request then cannot merge.
+  changes:
+    runs-on: ubuntu-slim
+    outputs:
+      RUN: ${{ steps.find_changes.outputs.RUN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      # HEAD is the merge commit of the pull request, and HEAD^1 is the base.
+      - name: Find changed files
+        id: find_changes
+        run: |
+          FILES=$(git diff --name-only HEAD^1 HEAD -- \
+            Dockerfile \
+            build.sh \
+            get-build-targets.sh \
+            .github/workflows/dockerimage.yml)
+          echo "Changed files: ${FILES:-none}"
+          if [[ -n "$FILES" ]]; then
+            echo "RUN=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "RUN=false" >> "$GITHUB_OUTPUT"
+          fi
+
   check_version:
+    needs: changes
+    if: needs.changes.outputs.RUN == 'true'
     runs-on: ubuntu-slim
     outputs:
       TARGETS: ${{ steps.get_targets.outputs.TARGETS }}
@@ -110,3 +137,18 @@ jobs:
 
       - name: Run integration tests
         run: IMAGE="${IMAGE_NAME}-${NODE_VERSION}" bats test/integration.bats
+
+  # The required check for this workflow. Its name does not change with the
+  # Node.js versions. A skipped job is a pass, because its files did not change.
+  image-gate:
+    needs: [changes, check_version, build]
+    if: ${{ always() }}
+    runs-on: ubuntu-slim
+    steps:
+      - name: Make sure that no job failed
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          RESULTS: ${{ join(needs.*.result, ', ') }}
+        run: |
+          echo "Results: ${RESULTS}"
+          [[ "$FAILED" == "false" ]]

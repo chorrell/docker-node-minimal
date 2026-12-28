@@ -217,9 +217,10 @@ has closed as not actionable, with the reason and source. -->
 ## Global invariants
 
 - G1 Changes reach `main` only through a squash-merged pull request with
-  resolved review threads and passing `pre-commit / pre-commit` and
-  `zizmor / zizmor` checks; `main` cannot be deleted or force-pushed. No
-  approving review is required, and repository admins can bypass the rules.
+  resolved review threads and passing `pre-commit / pre-commit`,
+  `zizmor / zizmor`, `tests-gate` and `image-gate` checks; `main` cannot be
+  deleted or force-pushed. No approving review is required, and repository
+  admins can bypass the rules.
   Enforced: the `default-branch` ruleset, managed in `chorrell/github-settings`
   (`modules/repository/main.tf` `github_repository_ruleset.default_branch`,
   required checks from `repos.yaml`).
