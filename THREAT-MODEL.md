@@ -137,6 +137,9 @@ has closed as not actionable, with the reason and source. -->
   - I17 Docker Hub's `Retry-After` header is used only as a plain number of
     seconds, capped at 300; no response value is evaluated by the shell.
     Enforced: `get-build-targets.sh` `check_tag_with_retry`.
+  - I20 Only a 404 response from Docker Hub makes a version count as not
+    published. If other errors continue after the retries, the run stops.
+    Enforced: `get-build-targets.sh` `check_tag_with_retry`.
 - sinks: the `TARGETS` JSON written to `$GITHUB_OUTPUT`, which becomes the
   build matrix and the tag list in S4; bash arithmetic and `sleep` in
   `check_tag_with_retry`.
