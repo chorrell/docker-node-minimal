@@ -82,10 +82,8 @@ if [[ -d node-src ]]; then
 fi
 mv "node-v$NODE_VERSION/" node-src
 cd node-src/
-# --without-intl keeps V8's gen-regexp-special-case host tool out of the
-# build (it crashes when statically linked), and Node 18+ no longer builds
-# the test_crypto_engine shared library by default. Neither target needs
-# its -static flag stripped anymore. See "Static builds and --without-intl"
-# in README.md before changing these flags.
-./configure --fully-static --without-npm --without-intl
+# The default Intl mode is full ICU. Do not add --without-intl, because it
+# removes Intl and the \p{...} regular expression properties. See "Static
+# builds and ICU" in README.md before you change these flags.
+./configure --fully-static --without-npm
 make -j"$(getconf _NPROCESSORS_ONLN)" V=0
