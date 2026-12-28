@@ -22,6 +22,13 @@ docker run --rm node-minimal -e "console.log('Hello from Node.js ' + process.ver
 
 ## CI/CD Workflows
 
+### Gate jobs
+
+- `tests-gate` (`tests.yml`) and `image-gate` (`dockerimage.yml`) are the required checks for the tests and the image builds
+- Do not add a `paths` filter to the `pull_request` trigger of these workflows. A required check that does not start blocks the pull request. The `changes` job finds the changed files.
+- Each gate job must `needs:` every other job in its workflow, except `alert`
+- If you change the name of a gate job, change it in `chorrell/github-settings` also
+
 ### Scheduled-run failure alerts
 
 - `update-current-image.yml` and `tests.yml` each end with an `alert` job that calls the shared [chorrell/workflows](https://github.com/chorrell/workflows) `scheduled-failure-issue` workflow
@@ -36,7 +43,7 @@ docker run --rm node-minimal -e "console.log('Hello from Node.js ' + process.ver
 - **Pre-commit hooks:** configured in `.pre-commit-config.yaml`
   - See [SETUP.md](./SETUP.md) for detailed installation instructions
   - Quick start: `prek install` then hooks run automatically on commit (requires Docker)
-- **Branch Protection:** changes reach `main` only through squash-merged pull requests with resolved review threads and passing `pre-commit / pre-commit` and `zizmor / zizmor` checks; no approving review is required. The `default-branch` ruleset is managed in [chorrell/github-settings](https://github.com/chorrell/github-settings)
+- **Branch Protection:** changes reach `main` only through squash-merged pull requests with resolved review threads and passing `pre-commit / pre-commit`, `zizmor / zizmor`, `tests-gate` and `image-gate` checks; no approving review is required. The `default-branch` ruleset is managed in [chorrell/github-settings](https://github.com/chorrell/github-settings)
 
 ## Testing
 
