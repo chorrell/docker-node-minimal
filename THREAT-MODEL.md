@@ -110,7 +110,7 @@ has closed as not actionable, with the reason and source. -->
   - I2 Release keys are imported by the fingerprints listed in the
     nodejs/node README (fetched over HTTPS), not by name or email. Enforced:
     `build.sh` `NODE_KEYS`.
-  - I3 The build uses `--fully-static --without-npm --without-intl`; no
+  - I3 The build uses `--fully-static --without-npm`; no
     other code is added to the source tree. Enforced: `build.sh` `configure`.
 - sinks: `tar -Jxf`, `./configure`, `make` (run code from the tarball),
   `rm -rf node-src`.
